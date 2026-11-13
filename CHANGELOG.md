@@ -13,6 +13,12 @@ Bug fixes and minor changes are listed in the [merged pull requests](https://git
 
 ## 2026
 
+- **13.11.2026** Integration: consistent dask threading, GPU fallback for `harmony_pytorch` ([#402](https://github.com/lueckenlab/scAtlasTb/pull/402))
+  - All methods use as many dask threads as Snakemake assigns to the job.
+  - `harmony_pytorch` runs on GPU when available and falls back to CPU when the GPU runs out of memory.
+  - scANVI keeps the checkpoint with the best `validation_accuracy` and reloads it if training fails.
+  - Resource defaults: 8 h time limit (was 2 days), no retries (was 2).
+  - Accepted hyperparameters updated for newer sysVI and DRVI versions.
 - **13.11.2026** Utils: operator queries in `WildcardParameters`, NaN-safe batch filter, simpler sparse dask reads ([#394](https://github.com/lueckenlab/scAtlasTb/pull/394))
   - Wildcard filtering (`subset_by_query`) accepts operator dicts: `eq`, `ne`, `in`, `notin`.
   - `_filter_batch` ignores NaN batches and returns an all-`False` mask when no batch is left.
