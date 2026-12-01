@@ -2,7 +2,7 @@
 
 This module provides different scRNA integration methods for batch correction.
 
-Available methods (as defined in `params.tsv`): `unintegrated`, `bbknn`, `combat`, `harmony_pytorch`, `harmonypy`, `scanorama`, `scvi`, `scanvi`, `scvi_vitkl`, `drvi`, `sysvi`, `scpoli` and `scgen`.
+Available methods (as defined in `params.tsv`): `unintegrated`, `bbknn`, `combat`, `harmony_pytorch`, `harmonypy`, `scanorama`, `scvi`, `scvix`, `scanvi`, `scvi_vitkl`, `drvi`, `sysvi`, `scpoli` and `scgen`.
 
 ## Configuration
 Here is an example configuration with all available parameters.
@@ -114,6 +114,44 @@ DATASETS:
           max_epochs: 100
 ```
 
+### Unsupervised options for scpoli and scvix
+Most integration methods are unsupervised: they only use the count matrix and the `batch` column.
+In contrast, `scanvi` is label-supervised only: it always uses the dataset-level `integration.label` for the scANVI classification stage and has no unsupervised option or method-specific label override. Its initial scVI pre-training is unsupervised, but the subsequent scANVI stage always requires labels. Use `scvi` instead if an unsupervised run is desired.
+
+`scpoli` and `scvix` are semi-supervised, meaning they can additionally use cell type labels to guide the integration.
+By default, they train on the dataset `label`, but they also work without labels (unsupervised).
+
+A method-specific hyperparameter overrides the dataset `label` for that method only:
+
+| Method | Override parameter |
+|---|---|
+| `scpoli` | `cell_type_keys` |
+| `scvix` | `labels_key` |
+
+For example, to train each method once without and once with labels:
+
+```yaml
+methods:
+  scpoli:
+    cell_type_keys:
+      -            # no labels -> unsupervised run
+      - bulk_labels  # bulk_labels -> semi-supervised run
+  scvix:
+    assay_key: batch
+    labels_key:
+      -            # no labels -> unsupervised run
+      - bulk_labels  # bulk_labels -> semi-supervised run
+```
+
+This configuration produces 4 runs:
+
+| Method | Labels used | Mode |
+|---|---|---|
+| `scpoli` | none | unsupervised |
+| `scpoli` | `bulk_labels` | semi-supervised |
+| `scvix` | none | unsupervised |
+| `scvix` | `bulk_labels` | semi-supervised |
+
 ### Module specification
 Mandatory parameters that must be defined are the input file definition, `label`, `batch` and `methods`. All other paramters are optional. 
 The AnnData file in h5ad or zarr requires the following input:
@@ -121,7 +159,7 @@ The AnnData file in h5ad or zarr requires the following input:
 * `raw_counts`: matrix under `.X` or `.layers` containing counts that have not been normalized or log-transformed, needed by e.g. scVI, scANVI, scPoli. Must be set explicitly (use `X` if the counts are stored in `.X`).
 * `norm_counts`: matrix under `.X` or `.layers` containing counts that have been normalized or log-transformed, needed by e.g. Scanorama, scGEN, unintegrated. Must be set explicitly (use `X` if the normalised counts are stored in `.X`).
 * `output_types`: filters which methods and method modes to run. There are 3 different abstraction layers that an integration method can work on. Integration could either correct counts (`full`), a low-dimensional representation of the data (`embed`) or the kNN graph (`knn`). Some methods (e.g. Scanorama, unintegrated) provide multiple outputs, which can be utilised independently.
-* `batch`, `label`: columns in `.obs` that are used to correct the batch effect or inform the integration method with cell type information (`label`, only for semi-supervised methods like scANVI, scPoli)
+* `batch`, `label`: columns in `.obs` that are used to correct the batch effect or inform the integration method with cell type information (`label` is mandatory for scANVI, scPoli and scGen; scANVI has no unsupervised option)
 * `neighbors`: arguments that get passed to the [`sc.pp.neighbors`](https://scanpy.readthedocs.io/en/stable/generated/generated/scanpy.pp.neighbors.html/) function. The kNN is computed for `full` and `embed` outputs after integration
 * `methods`: methods configuration to determine which methods should be used, as well as which hyperparameters those methods should use
   * hyperparamters correspond to the parameters that the integration method supports. For e.g. scvi-tools methods, you can define all parameters for the module setup and training functions at the same level
