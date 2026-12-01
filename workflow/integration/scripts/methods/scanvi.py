@@ -9,7 +9,7 @@ import logging
 logging.basicConfig(level=logging.INFO)
 
 from integration_utils import add_metadata, get_hyperparams, remove_slots, set_model_history_dtypes, \
-    SCVI_MODEL_PARAMS, plot_model_history, clean_categorical_column
+    SCANVI_MODEL_PARAMS, plot_model_history, clean_categorical_column
 from utils.io import read_anndata, write_zarr_linked
 from utils.accessors import subset_hvg
 
@@ -32,8 +32,18 @@ scvi.settings.num_threads = snakemake.threads
 
 model_params, train_params = get_hyperparams(
     hyperparams=params.get('hyperparams', {}),
-    model_params=SCVI_MODEL_PARAMS,
+    model_params=SCANVI_MODEL_PARAMS,
 )
+
+label_key = model_params.pop('labels_key', label_key)
+if label_key in (None, 'None'):
+    raise ValueError(
+        'scANVI requires cell type labels. Use the scvi method for an unsupervised run.'
+    )
+
+unlabeled_category = model_params.pop('unlabeled_category', 'nan') # default model category to nan
+linear_classifier = model_params.pop('linear_classifier', False)
+classifier_parameters = model_params.pop('classifier_parameters', {})
 categorical_covariate_keys = model_params.pop('categorical_covariate_keys', [])
 if isinstance(categorical_covariate_keys, str):
     categorical_covariate_keys = [categorical_covariate_keys]
@@ -68,8 +78,7 @@ adata = read_anndata(
 )
 
 clean_categorical_column(adata, batch_key)
-if label_key is not None and label_key != 'None':
-    clean_categorical_column(adata, label_key)
+clean_categorical_column(adata, label_key)
 
 # subset features
 adata, _ = subset_hvg(adata, var_column='integration_features')
@@ -101,11 +110,17 @@ plot_model_history(
     prefix='scvi_',
 )
 
-logging.info(f'Set up scANVI on top of scVI with parameters:\n{pformat(model_params)}')
+logging.info(
+    f'Set up scANVI on top of scVI with labels_key={label_key}, '
+    f'unlabeled_category={unlabeled_category}, linear_classifier={linear_classifier}, '
+    f'classifier_parameters={classifier_parameters}'
+)
 model = scvi.model.SCANVI.from_scvi_model(
     model,
     labels_key=label_key,
-    unlabeled_category='nan',
+    unlabeled_category=unlabeled_category,
+    linear_classifier=linear_classifier,
+    classifier_parameters=classifier_parameters,
 )
 
 logging.info(f'Train scANVI with parameters:\n{pformat(train_scanvi)}')

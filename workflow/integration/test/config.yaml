@@ -202,6 +202,10 @@ DATASETS:
           early_stopping: true
           scanvi_max_epochs: 10
           scanvi_early_stopping: true
+          labels_key:
+            - bulk_labels
+            - phase
+          linear_classifier: true
       umap_colors:
         - bulk_labels
         - phase

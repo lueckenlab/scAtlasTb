@@ -62,7 +62,7 @@ SCVI_MODEL_PARAMS = [
     'regularise_dispersion',
 ]
 
-SCANVI_MODEL_PARAMS = SCVI_MODEL_PARAMS + ['linear_classifier']
+SCANVI_MODEL_PARAMS = SCVI_MODEL_PARAMS + ['linear_classifier', 'classifier_parameters', 'labels_key', 'unlabeled_category']
 
 SYSVI_MODEL_PARAMS = SCVI_MODEL_PARAMS + [
     'system_key',

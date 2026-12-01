@@ -74,6 +74,19 @@ DATASETS:
           continuous_covariate_keys:
             - percent_mito
 
+        scanvi:
+          labels_key:  # overrides label for scanvi only, see "Labels for scanvi" below
+            - bulk_labels
+            - phase
+          unlabeled_category: nan
+          linear_classifier: false
+          classifier_parameters:
+            n_hidden: 64
+            n_layers: 1
+            dropout_rate: 0.1
+          max_epochs: 100
+          scanvi_max_epochs: 20
+
         scgen:
           n_epochs: 10
 
@@ -114,6 +127,38 @@ DATASETS:
           max_epochs: 100
 ```
 
+### Labels for scanvi (`labels_key`)
+`scanvi` always trains with cell type labels; it has no unsupervised mode (use `scvi` for that).
+By default it uses the dataset-level `integration.label`. The `labels_key` hyperparameter overrides that label for `scanvi` only, so other methods keep using `label`.
+
+| `labels_key` in the `scanvi` config | Column scANVI trains on |
+|---|---|
+| not set | `label` |
+| an `.obs` column, e.g. `phase` | that column |
+| set but empty (`labels_key:`) | none: the run fails with `ValueError: scANVI requires cell type labels` |
+
+Cells whose label equals `unlabeled_category` (default `nan`, which is also what missing values become) are treated as unlabeled.
+
+A list of columns runs scanvi once per column:
+
+```yaml
+methods:
+  scanvi:
+    labels_key:
+      - bulk_labels
+      - phase
+    unlabeled_category: nan
+```
+
+This configuration produces 2 runs:
+
+| Method | Labels used |
+|---|---|
+| `scanvi` | `bulk_labels` |
+| `scanvi` | `phase` |
+
+The output path keeps the dataset `label` wildcard (`label~<label>`) for every run. Runs are told apart by the `hyperparams` wildcard, and the column actually used is recorded in the saved model.
+
 ### Module specification
 Mandatory parameters that must be defined are the input file definition, `label`, `batch` and `methods`. All other paramters are optional. 
 The AnnData file in h5ad or zarr requires the following input:
@@ -121,7 +166,7 @@ The AnnData file in h5ad or zarr requires the following input:
 * `raw_counts`: matrix under `.X` or `.layers` containing counts that have not been normalized or log-transformed, needed by e.g. scVI, scANVI, scPoli. Must be set explicitly (use `X` if the counts are stored in `.X`).
 * `norm_counts`: matrix under `.X` or `.layers` containing counts that have been normalized or log-transformed, needed by e.g. Scanorama, scGEN, unintegrated. Must be set explicitly (use `X` if the normalised counts are stored in `.X`).
 * `output_types`: filters which methods and method modes to run. There are 3 different abstraction layers that an integration method can work on. Integration could either correct counts (`full`), a low-dimensional representation of the data (`embed`) or the kNN graph (`knn`). Some methods (e.g. Scanorama, unintegrated) provide multiple outputs, which can be utilised independently.
-* `batch`, `label`: columns in `.obs` that are used to correct the batch effect or inform the integration method with cell type information (`label`, only for semi-supervised methods like scANVI, scPoli)
+* `batch`, `label`: columns in `.obs` that are used to correct the batch effect or inform the integration method with cell type information (`label`, only for semi-supervised methods like scANVI, scPoli). For scANVI, `labels_key` overrides `label`, see [Labels for scanvi](#labels-for-scanvi-labels_key)
 * `neighbors`: arguments that get passed to the [`sc.pp.neighbors`](https://scanpy.readthedocs.io/en/stable/generated/generated/scanpy.pp.neighbors.html/) function. The kNN is computed for `full` and `embed` outputs after integration
 * `methods`: methods configuration to determine which methods should be used, as well as which hyperparameters those methods should use
   * hyperparamters correspond to the parameters that the integration method supports. For e.g. scvi-tools methods, you can define all parameters for the module setup and training functions at the same level
