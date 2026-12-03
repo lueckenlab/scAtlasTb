@@ -1,6 +1,8 @@
 import numpy as np
 import scanpy as sc
 from pathlib import Path
+import matplotlib
+matplotlib.use('Agg')  # non-interactive backend for headless environments
 from matplotlib import pyplot as plt
 import logging
 logging.basicConfig(level=logging.INFO)
@@ -61,14 +63,19 @@ adata = adata[
     adata.obs[group_key].isin(groups),
     adata.var_names.isin(genes_to_plot)
 ].copy()
-adata.X = adata.X.map_blocks(lambda x: x.toarray(), dtype=adata.X.dtype)
-sc.pp.pca(adata)
+# covariance_eigh supports sparse dask arrays, so no need to densify X
+sc.pp.pca(adata, svd_solver='covariance_eigh')
 adata = dask_compute(adata, layers=['X', 'X_pca'])
 logging.info(adata.__str__())
 
+if adata.obs[group_key].nunique() > 1:
+    # dendrogram needs at least 2 groups
+    logging.info('Computing dendrogram...')
+    sc.tl.dendrogram(adata, groupby=group_key, use_rep='X_pca')
+
 logging.info('Rankplot...')
 try:
-    sc.pl.rank_genes_groups(adata, **args)
+    sc.pl.rank_genes_groups(adata, **args, show=False)
     plt.suptitle(title)
     plt.savefig(output_rankplot, dpi=100, bbox_inches='tight')
 except Exception as e:
@@ -84,7 +91,7 @@ for i, partition_groups in enumerate(splits):
         groups=partition_groups,
         return_fig=True,
     )
-    dp.add_totals().style(dot_edge_color='black', dot_edge_lw=0.5).show()
+    dp.add_totals().style(dot_edge_color='black', dot_edge_lw=0.5)
     dp.savefig(
         f'{output_dotplot}/split={i}_expression.png',
         dpi=100,
@@ -102,7 +109,7 @@ for i, partition_groups in enumerate(splits):
         colorbar_title='log fold change',
         return_fig=True,
     )
-    dp.add_totals().style(dot_edge_color='black', dot_edge_lw=0.5).show()
+    dp.add_totals().style(dot_edge_color='black', dot_edge_lw=0.5)
     dp.savefig(
         f'{output_dotplot}/split={i}_logfoldchanges.png',
         dpi=100,
@@ -116,7 +123,7 @@ for i, partition_groups in enumerate(splits):
         groups=partition_groups,
         return_fig=True,
     )
-    mp.add_totals().style(edge_color='black').show()
+    mp.add_totals().style(edge_color='black')
     mp.savefig(
         f'{output_matrixplot}/split={i}_expression.png',
         dpi=100,
@@ -134,7 +141,7 @@ for i, partition_groups in enumerate(splits):
         colorbar_title='log fold change',
         return_fig=True,
     )
-    mp.add_totals().style(edge_color='black').show()
+    mp.add_totals().style(edge_color='black')
     mp.savefig(
         f'{output_matrixplot}/split={i}_logfoldchanges.png',
         dpi=100,

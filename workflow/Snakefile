@@ -226,18 +226,18 @@ rule all:
     default_target: True
 
 
-def get_modules_from_config(config):
-    modules = set()
-    for dataset in config['DATASETS']:
-        modules.update(config['DATASETS'][dataset]['input'].keys())
-    return list(modules)
-
-modules = get_modules_from_config(config)
+# only collect modules that are configured for at least one dataset
+modules = sorted({
+    _module
+    for _dataset_config in config['DATASETS'].values()
+    for _module in _dataset_config.get('input', {}).keys()
+})
 
 rule dependency_graph:
     input:
         expand(
             rules.common_dependency_graph.input,
-            images=config['images'],
-            target=[f'{_module}_all' for _module in modules] + ['all']
+            zip,
+            images=[f"{config['images']}/{_module}" for _module in modules],
+            target=[f'{_module}_all' for _module in modules],
         )
