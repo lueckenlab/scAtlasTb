@@ -46,6 +46,7 @@ Two further rule files are present but **not** included by `common/Snakefile` (t
 ### Outputs
 
 * `<images>/<module>/rule_graphs/all.png`, `<images>/<module>/job_graphs/all.png`, `.snakemake/<images>_<target>/config.json`.
+* When called from the main `workflow/Snakefile`, `dependency_graph` creates graphs only for modules that are configured for at least one dataset, at `<images>/<module>/rule_graphs/<module>_all.png` and `<images>/<module>/job_graphs/<module>_all.png`.
 * `{filename}_dotplot.png`, `{filename}_embedding.png`, `{filename}_umap.png` + `{filename}_coordinates.npy`.
 * `{out_dir}/barplot_{metric}.png`, `{out_dir}/swarmplot_{metric}.png` (paths are overridden by the importing modules).
 
