@@ -55,6 +55,9 @@ adata = read_anndata(
     backed=True,
     dask=True,
 )
+# merged inputs may keep duplicate obs names (allow_duplicate_obs); only var
+# and uns are written, so renaming obs here doesn't affect the output
+adata.obs_names_make_unique()
 logging.info('%s', adata)
 var = adata.var.copy()
 
